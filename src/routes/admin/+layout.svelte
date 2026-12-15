@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	interface Props {
+		data: import('./$types').LayoutData;
 		children?: import('svelte').Snippet;
 	}
 
-	let { children }: Props = $props();
+	let { data, children }: Props = $props();
 </script>
 
 <div class="main-content">
@@ -28,6 +29,11 @@
 				>Blacklist</a
 			>
 		</li>
+		{#if data.showMlh}
+			<li>
+				<a href="/admin/mlh" class:active={page.url.pathname === '/admin/mlh'}>MLH</a>
+			</li>
+		{/if}
 	</ul>
 
 	{@render children?.()}
@@ -45,6 +51,7 @@
 
 		display: flex;
 		flex-direction: row;
+		flex-wrap: wrap;
 		gap: 1em;
 	}
 

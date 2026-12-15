@@ -1,10 +1,19 @@
 import { authenticate } from '$lib/authenticate';
+import { hackerCard } from '$lib/mlh-sync';
 import { trpc } from '$lib/trpc/router';
 import type { Question, Role } from '@prisma/client';
 import { redirect } from '@sveltejs/kit';
 
+const MLH_RESULTS: Record<string, string> = {
+	connected: 'Your MLH account is connected.',
+	partial: 'Your MLH account is connected, but your MLH profile could not be updated.',
+	taken: 'Another hacker already connected that MLH account, so nothing was changed.',
+	denied: 'Your MLH account was not connected.',
+	failed: 'Could not connect your MLH account. Please try again.',
+};
+
 export const load = async (event) => {
-	await authenticate(event.locals.session, [
+	const { id } = await authenticate(event.locals.session, [
 		'UNDECLARED',
 		'HACKER',
 		'MENTOR',
@@ -22,6 +31,8 @@ export const load = async (event) => {
 		questions: await trpc(event).questions.get(),
 		settings: settings,
 		canApply: await trpc(event).admissions.canApply(),
+		mlh: await hackerCard(id),
+		mlhResult: MLH_RESULTS[event.url.searchParams.get('mlh') ?? ''] ?? null,
 	};
 };
 

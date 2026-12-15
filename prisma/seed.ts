@@ -53,6 +53,7 @@ async function main() {
 	await prisma.event.deleteMany();
 	await prisma.question.deleteMany();
 	await prisma.settings.deleteMany();
+	await prisma.mlhConnection.deleteMany();
 	await prisma.user.deleteMany();
 	await prisma.authUser.deleteMany();
 	await prisma.authSession.deleteMany();

@@ -232,6 +232,13 @@ export const questions: (Prisma.QuestionCreateInput & { generate: () => unknown 
 		options: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
 		generate: () => randomElement(['XS', 'S', 'M', 'L', 'XL', 'XXL']),
 	},
+	{
+		order: 8,
+		label: 'I authorize you to share my registration information with Major League Hacking (MLH).',
+		type: 'CHECKBOX',
+		required: false,
+		generate: () => random() < 0.8,
+	},
 ];
 
 export const events: Prisma.EventCreateInput[] = [
