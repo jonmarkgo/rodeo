@@ -68,6 +68,7 @@ model User {
   decision      Decision?
   scans         Scan[]
   statusChanges StatusChange[]
+  mlhSync       MlhSync?
   authUser      AuthUser       @relation(fields: [authUserId], references: [id], onDelete: Cascade)
   team          Team?          @relation(fields: [teamId], references: [id])
   group         Group?         @relation(fields: [groupId], references: [id])
@@ -124,6 +125,33 @@ model Settings {
   waitlistIsHTML            Boolean   @default(false)
   withdrawIsHTML            Boolean   @default(false)
   hackathonStartDate        DateTime?
+}
+
+// The organizer's MLH account and what to send there. Kept out of Settings
+// because settings reach the browser. Tokens are encrypted.
+model MlhConnection {
+  id           Int      @id @default(0)
+  mlhUserId    String
+  mlhUserName  String
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  enabled      Boolean  @default(false)
+  eventId      String?
+  eventName    String?
+  scanAction   String?
+  questions    Json     @default("{}") // MLH field -> question ID
+}
+
+// What MLH knows about one hacker. Waiting if queuedAt is set, refused if
+// only lastError is.
+model MlhSync {
+  userId    String    @id
+  mlhEmail  String?   @unique // email of the MLH account they connected
+  sentAt    DateTime?
+  queuedAt  DateTime?
+  lastError String?
+  user      User      @relation(fields: [userId], references: [authUserId], onDelete: Cascade)
 }
 
 model Blacklist {
