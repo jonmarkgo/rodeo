@@ -15,6 +15,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import type { AuthUser } from '@prisma/client';
 import { blacklistRouter } from './routes/blacklist';
 import { groupRouter } from './routes/group';
+import { mlhRouter } from './routes/mlh';
 
 const routes = {
 	admissions: admissionsRouter,
@@ -30,6 +31,7 @@ const routes = {
 	blacklist: blacklistRouter,
 	group: groupRouter,
 	pass: passRouter,
+	mlh: mlhRouter,
 };
 
 export const router = t.router(routes);

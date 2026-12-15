@@ -251,3 +251,38 @@ export async function sendAllOwed(): Promise<void> {
 		if (Date.now() > stopAt || !(await send(user, connection))) return;
 	}
 }
+
+/** Sends someone MLH refused earlier. Does nothing if they were sent since. */
+export async function retrySending(userId: string): Promise<void> {
+	const connection = await getActiveConnection();
+	if (!connection) return;
+	await prisma.mlhSync.updateMany({
+		where: { userId, sentAt: null },
+		data: { queuedAt: new Date(), lastError: null },
+	});
+	const user = await prisma.user.findUnique({ where: { authUserId: userId }, include: withSync });
+	if (user) await send(user, connection);
+}
+
+/** Forgets who was sent, so that everyone is owed again. Keeps connected MLH emails. */
+export async function resetSent(): Promise<void> {
+	await prisma.mlhSync.updateMany({ data: { sentAt: null, queuedAt: null, lastError: null } });
+}
+
+/** Disconnects the organizer's MLH account. */
+export async function disconnectMlh(): Promise<void> {
+	try {
+		await callMlh('/v4/oauth/revoke', {
+			method: 'POST',
+			body: new URLSearchParams({
+				client_id: process.env.MLH_CLIENT_ID ?? '',
+				client_secret: process.env.MLH_CLIENT_SECRET ?? '',
+				token: await getAccessToken(),
+			}),
+		});
+	} catch (e) {
+		console.error('Could not revoke the MLH token:', e instanceof Error ? e.message : e);
+	}
+	await prisma.mlhConnection.deleteMany();
+	await resetSent();
+}
