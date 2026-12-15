@@ -95,8 +95,8 @@ export const teamRouter = t.router({
 		}),
 
 	inviteUser: t.procedure
-		.input(z.string().email())
 		.use(authenticate(['HACKER']))
+		.input(z.string().email())
 		.mutation(async ({ ctx, input }): Promise<string> => {
 			const callerId = ctx.user.id;
 			const email = input.toLowerCase().trim();

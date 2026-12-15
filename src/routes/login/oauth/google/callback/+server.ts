@@ -1,7 +1,11 @@
-import { createSession, setSessionTokenCookie } from '$lib/authenticate';
+import {
+	createGoogleClient,
+	createSession,
+	getUserFromGoogleId,
+	registerOAuthUser,
+	setSessionTokenCookie,
+} from '$lib/authenticate';
 import { ObjectParser } from '@pilcrowjs/object-parser';
-import { createGoogleClient } from '$lib/authenticate';
-import { trpc } from '$lib/trpc/router';
 import { decodeIdToken } from 'arctic';
 
 import type { RequestEvent } from '@sveltejs/kit';
@@ -44,7 +48,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	const googleId = claimsParser.getString('sub');
 	const name = claimsParser.getString('name');
 	const email = claimsParser.getString('email');
-	const existingUser = await trpc(event).users.getUserFromGoogleId(googleId);
+	const existingUser = await getUserFromGoogleId(googleId);
 	if (existingUser !== null) {
 		const session = await createSession(existingUser.id);
 		setSessionTokenCookie(event, session.id, session.expiresAt);
@@ -56,11 +60,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		});
 	}
 
-	await trpc(event).users.registerGoogle({
-		id: googleId,
-		username: name,
-		email: email,
-	});
+	await registerOAuthUser(event, email, { googleId, goodleUsername: name });
 
 	return new Response(null, {
 		status: 302,

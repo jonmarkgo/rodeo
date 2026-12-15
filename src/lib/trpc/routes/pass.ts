@@ -1,5 +1,6 @@
 import { PKPass } from 'passkit-generator';
 import { S3Client, GetObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { authenticate } from '../middleware';
 import { t } from '../t';
 import { z } from 'zod';
 
@@ -176,21 +177,22 @@ const createPass = async (uid: string, group: string, prefix?: string) => {
 };
 
 /**
- * Router that returns a the PKPass object using the provided UID
+ * Router that returns the logged in user's PKPass object
  *
  * @returns Promise<PKPass>
  */
 export const passRouter = t.router({
 	getPass: t.procedure
+		.use(authenticate())
 		.input(
 			z.object({
-				uid: z.string().min(1),
 				group: z.string().min(1),
-				prefix: z.string().optional(),
+				// Every file under this prefix goes into the pass, so never accept an arbitrary one
+				prefix: z.enum(['ticket.pass/', 'google-ticket.pass/']).optional(),
 			}),
 		)
-		.mutation(async ({ input }) => {
-			const pass = await createPass(input.uid, input.group, input.prefix);
+		.mutation(async ({ ctx, input }) => {
+			const pass = await createPass(ctx.user.id, input.group, input.prefix);
 
 			// If the feature is disabled, return a null payload instead of throwing
 			if (!pass) {

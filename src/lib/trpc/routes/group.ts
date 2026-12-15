@@ -116,23 +116,26 @@ export const groupRouter = t.router({
 	 * Creates temporary authenticated URLs for displaying QR code background images
 	 * @param input - S3 object key/path for the image
 	 * @returns Promise<string | null> - Signed URL for image access or null if error
-	 * @access No authentication required (public access)
+	 * @access Any logged in user, for QR code images only (resumes are in the same bucket)
 	 */
-	getImageUrl: t.procedure.input(z.string()).query(async (req): Promise<string | null> => {
-		const imageKey = req.input;
+	getImageUrl: t.procedure
+		.use(authenticate())
+		.input(z.string().startsWith('qr-code/'))
+		.query(async (req): Promise<string | null> => {
+			const imageKey = req.input;
 
-		try {
-			const url = await getSignedUrl(
-				s3Client,
-				new GetObjectCommand({
-					Bucket: process.env.S3_BUCKET,
-					Key: imageKey,
-				}),
-			);
-			return url;
-		} catch (error) {
-			console.error(`Error fetching signed URL for qr-code image`, error);
-			return null;
-		}
-	}),
+			try {
+				const url = await getSignedUrl(
+					s3Client,
+					new GetObjectCommand({
+						Bucket: process.env.S3_BUCKET,
+						Key: imageKey,
+					}),
+				);
+				return url;
+			} catch (error) {
+				console.error(`Error fetching signed URL for qr-code image`, error);
+				return null;
+			}
+		}),
 });

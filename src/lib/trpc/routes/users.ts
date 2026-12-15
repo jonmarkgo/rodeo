@@ -368,103 +368,6 @@ export const usersRouter = t.router({
 		}),
 
 	/**
-	 * Creates a new user with the given GitHub ID and username. Returns
-	 * the resulting session or null if the user already exists.
-	 * This is used for GitHub OAuth login.
-	 */
-	registerGitHub: t.procedure
-		.input(z.object({ id: z.number(), username: z.string(), email: z.string().optional() }))
-		.mutation(async (req): Promise<AuthSession | null> => {
-			try {
-				const email = req.input.email || '';
-				const user = await prisma.authUser.create({
-					data: {
-						id: crypto.randomUUID(),
-						email: email,
-						githubId: req.input.id,
-						githubUsername: req.input.username,
-						roles: ['UNDECLARED'],
-						status: 'CREATED',
-						verifiedEmail: true,
-					},
-				});
-				const session = await auth.createSession(user.id);
-				auth.setSessionTokenCookie(req.ctx, session.id, session.expiresAt);
-
-				return session;
-			} catch (e) {
-				if (e instanceof PrismaClientKnownRequestError && e.code === 'P2002') {
-					return null;
-				}
-				throw e;
-			}
-		}),
-
-	/**
-	 * Gets the user with the given GitHub ID, or null if no such user exists.
-	 **/
-	getUserFromGitHubId: t.procedure
-		.input(z.number())
-		.query(async (req): Promise<AuthUser | null> => {
-			try {
-				const user = await prisma.authUser.findFirst({
-					where: { githubId: req.input },
-				});
-				return user;
-			} catch (e) {
-				return null;
-			}
-		}),
-
-	/**
-	 * Creates a new user with the given Google ID, username, and email. Returns
-	 * the resulting session or null if the user already exists.
-	 * This is used for Google OAuth login.
-	 */
-	registerGoogle: t.procedure
-		.input(z.object({ id: z.string(), username: z.string(), email: z.string().optional() }))
-		.mutation(async (req): Promise<AuthSession | null> => {
-			try {
-				const email = req.input.email || '';
-				const user = await prisma.authUser.create({
-					data: {
-						id: crypto.randomUUID(),
-						email: email,
-						googleId: req.input.id,
-						goodleUsername: req.input.username,
-						roles: ['UNDECLARED'],
-						status: 'CREATED',
-						verifiedEmail: true,
-					},
-				});
-				const session = await auth.createSession(user.id);
-				auth.setSessionTokenCookie(req.ctx, session.id, session.expiresAt);
-				return session;
-			} catch (e) {
-				if (e instanceof PrismaClientKnownRequestError && e.code === 'P2002') {
-					return null;
-				}
-				throw e;
-			}
-		}),
-
-	/**
-	 * Gets the user with the given Google ID, or null if no such user exists.
-	 */
-	getUserFromGoogleId: t.procedure
-		.input(z.string())
-		.query(async (req): Promise<AuthUser | null> => {
-			try {
-				const user = await prisma.authUser.findFirst({
-					where: { googleId: req.input },
-				});
-				return user;
-			} catch (e) {
-				return null;
-			}
-		}),
-
-	/**
 	 * Sends an email verification link to the logged in user.
 	 * Invalidates all other email verification tokens for the user.
 	 * Throws an error if the user is already verified.
@@ -1084,28 +987,31 @@ export const usersRouter = t.router({
 	}),
 
 	/**
-	 * Gets the user from their email address. User must be an admin, hacker, or undeclared.
+	 * Gets the user from their email address. User must be an admin.
 	 * Includes optional `User` row and pending `Decision` (same `userId` as `authUserId`).
 	 * Returns null if the user does not exist.
 	 */
-	getUserFromEmail: t.procedure.input(z.string()).query(
-		async (
-			req,
-		): Promise<Prisma.AuthUserGetPayload<{
-			include: { user: { include: { decision: true } } };
-		}> | null> => {
-			return await prisma.authUser.findUnique({
-				where: { email: req.input },
-				include: {
-					user: {
-						include: {
-							decision: true,
+	getUserFromEmail: t.procedure
+		.use(authenticate(['ADMIN']))
+		.input(z.string())
+		.query(
+			async (
+				req,
+			): Promise<Prisma.AuthUserGetPayload<{
+				include: { user: { include: { decision: true } } };
+			}> | null> => {
+				return await prisma.authUser.findUnique({
+					where: { email: req.input },
+					include: {
+						user: {
+							include: {
+								decision: true,
+							},
 						},
 					},
-				},
-			});
-		},
-	),
+				});
+			},
+		),
 
 	/**
 	 * Logs in a user with the given email and password. If the credentials are valid,

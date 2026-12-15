@@ -2,6 +2,7 @@ import type { Role, AuthSession, AuthUser } from '.prisma/client';
 import { redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { prisma } from './trpc/db';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { GitHub, Google } from 'arctic';
 import { hash, verify } from '@node-rs/argon2';
 
@@ -237,6 +238,48 @@ export async function getUserFromGitHubId(githubId: number): Promise<AuthUser | 
 		where: { githubId: githubId },
 	});
 	return users.length > 0 ? users[0] : null;
+}
+
+/**
+ * Helper function to find user using their Google ID.
+ */
+export async function getUserFromGoogleId(googleId: string): Promise<AuthUser | null> {
+	return await prisma.authUser.findFirst({ where: { googleId } });
+}
+
+/**
+ * Creates a user who signed up through Google or GitHub and logs them in.
+ * Does nothing if the email is already in use.
+ *
+ * WARNING: This marks the email as verified, so only call it with an email
+ * that came from the provider. Never expose it through tRPC.
+ */
+export async function registerOAuthUser(
+	event: RequestEvent,
+	email: string,
+	provider:
+		| { githubId: number; githubUsername: string }
+		| { googleId: string; goodleUsername: string },
+): Promise<void> {
+	try {
+		const user = await prisma.authUser.create({
+			data: {
+				id: crypto.randomUUID(),
+				email,
+				...provider,
+				roles: ['UNDECLARED'],
+				status: 'CREATED',
+				verifiedEmail: true,
+			},
+		});
+		const session = await createSession(user.id);
+		setSessionTokenCookie(event, session.id, session.expiresAt);
+	} catch (e) {
+		if (e instanceof PrismaClientKnownRequestError && e.code === 'P2002') {
+			return;
+		}
+		throw e;
+	}
 }
 
 /**
