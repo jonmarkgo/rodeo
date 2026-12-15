@@ -5,7 +5,7 @@
 	let { data, form } = $props();
 	let sending = $state(false);
 
-	const message = $derived(form?.message ?? data.result);
+	const message = $derived(form ? form.message : data.result);
 </script>
 
 <svelte:head>

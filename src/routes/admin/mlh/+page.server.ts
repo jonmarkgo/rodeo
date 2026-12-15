@@ -49,11 +49,13 @@ export const actions = {
 
 	sendNow: async (event) => {
 		await trpc(event).mlh.sendNow();
+		return { message: null };
 	},
 
 	retry: async (event) => {
 		const formData = await event.request.formData();
 		await trpc(event).mlh.retry(formData.get('userId') as string);
+		return { message: null };
 	},
 
 	disconnect: async (event) => {
