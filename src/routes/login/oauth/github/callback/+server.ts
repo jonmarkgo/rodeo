@@ -1,7 +1,11 @@
-import { createSession, setSessionTokenCookie } from '$lib/authenticate';
+import {
+	createSession,
+	getUserFromGitHubId,
+	github,
+	registerOAuthUser,
+	setSessionTokenCookie,
+} from '$lib/authenticate';
 import { ObjectParser } from '@pilcrowjs/object-parser';
-import { github } from '$lib/authenticate';
-import { trpc } from '$lib/trpc/router';
 
 import type { RequestEvent } from './$types';
 import type { OAuth2Tokens } from 'arctic';
@@ -45,7 +49,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	const githubUserId = userParser.getNumber('id');
 	const username = userParser.getString('login');
 
-	const existingUser = await trpc(event).users.getUserFromGitHubId(githubUserId);
+	const existingUser = await getUserFromGitHubId(githubUserId);
 
 	if (existingUser) {
 		const sessionToken = await createSession(existingUser.id);
@@ -86,11 +90,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		});
 	}
 
-	await trpc(event).users.registerGitHub({
-		id: githubUserId,
-		username: username,
-		email: email,
-	});
+	await registerOAuthUser(event, email, { githubId: githubUserId, githubUsername: username });
 
 	return new Response(null, {
 		status: 302,

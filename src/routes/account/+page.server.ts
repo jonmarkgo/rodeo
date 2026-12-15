@@ -6,7 +6,6 @@ export const load = async (event) => {
 	if (user.roles.includes('HACKER')) {
 		const groupName = await trpc(event).users.getGroup();
 		let qrCodeStyle = null;
-		let imageUrl = null;
 
 		if (groupName) {
 			qrCodeStyle = (await trpc(event).group.getQRCode(groupName)) as {
@@ -19,19 +18,13 @@ export const load = async (event) => {
 					color: string;
 				};
 			};
-
-			if (qrCodeStyle?.imageKey) {
-				imageUrl = await trpc(event).group.getImageUrl(qrCodeStyle.imageKey);
-			}
 		}
 
 		const applePass = await trpc(event).pass.getPass({
-			uid: user.id,
 			group: groupName || 'N/A',
 		});
 
 		const googlePass = await trpc(event).pass.getPass({
-			uid: user.id,
 			group: groupName || 'N/A',
 			prefix: 'google-ticket.pass/',
 		});
@@ -47,7 +40,6 @@ export const load = async (event) => {
 			googlePass: googlePass && googlePass.data ? googlePass : null,
 			settings: await trpc(event).settings.getPublic(),
 			qrCodeStyle: qrCodeStyle,
-			imageUrl: imageUrl,
 		};
 	}
 

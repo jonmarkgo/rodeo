@@ -49,8 +49,8 @@
 	let qrCode: QRCodeStyling;
 	let qrCodeLoaded = $state(false);
 
-	const proxiedImageUrl = data.imageUrl
-		? `/api/proxy-image?url=${encodeURIComponent(data.imageUrl)}`
+	const proxiedImageUrl = data.qrCodeStyle?.imageKey
+		? `/api/proxy-image?key=${encodeURIComponent(data.qrCodeStyle.imageKey)}`
 		: undefined;
 
 	onMount(() => {

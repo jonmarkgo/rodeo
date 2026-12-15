@@ -30,14 +30,9 @@ export const actions = {
 			return 'Invalid email';
 		}
 
-		const user = await trpc(event).users.getUserFromEmail.query(email);
-		if (!user) {
-			return 'User not found.';
-		}
-
 		const verifiedUser = await trpc(event).users.login.mutate({ email, password });
 		if (!verifiedUser) {
-			return 'Invalid password.';
+			return 'Invalid email or password.';
 		}
 
 		if (verifiedUser) {
