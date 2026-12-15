@@ -1,5 +1,6 @@
 import { Prisma, Role, Status } from '@prisma/client';
 import { z } from 'zod';
+import { syncScanToMlh } from '$lib/mlh-sync';
 import { prisma } from '../db';
 import { sendEmail } from '../email';
 import { authenticate } from '../middleware';
@@ -471,8 +472,8 @@ export const usersRouter = t.router({
 	}),
 
 	/**
-	 * Scan a user's Hacker ID for the given action. Logged-in user must
-	 * be an organizer or admin.
+	 * Scan a user's Hacker ID for the given action, and tell MLH if it's
+	 * the check-in scan. Logged-in user must be an organizer or admin.
 	 */
 	scan: t.procedure
 		.use(authenticate(['ORGANIZER', 'ADMIN']))
@@ -498,6 +499,7 @@ export const usersRouter = t.router({
 					},
 				}),
 			]);
+			await syncScanToMlh(req.input.id, req.input.action);
 		}),
 
 	/**

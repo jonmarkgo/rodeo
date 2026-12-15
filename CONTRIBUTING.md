@@ -38,6 +38,15 @@ Once you've installed PostgreSQL and NodeJS, the next steps are the same for eve
 
 Now run `npm install` to download our dependencies, `npx prisma migrate dev` to sync up your database to our schema, and `npx prisma db seed` to insert some dummy data. Finally, you can start the development server with `npm run dev` and log into the sample accounts by following the instructions at the top of the [the seed script](prisma/seed.ts).
 
+## Sending check-ins to MLH (optional)
+
+Admins can send check-in scans to an event on mlh.com from `/admin/mlh`. It stays hidden until these are set:
+
+- `MLH_CLIENT_ID` and `MLH_CLIENT_SECRET`: from an MLH OAuth app that is confidential, uses the authorization code grant, and has the redirect URI `https://your-domain/login/oauth/mlh/callback`. Only set these in production, so that test data never reaches MLH. Changing the secret means connecting again.
+- `MLH_API_URL` and `MLH_WEB_URL`: only needed to use something other than `https://api.mlh.com` and `https://www.mlh.com`.
+
+The app needs the scopes listed in [`src/routes/login/oauth/mlh/+server.ts`](src/routes/login/oauth/mlh/+server.ts). Don't add `openid`, because MLH limits apps that have it to a few basic scopes.
+
 # Conventions
 
 - Use the `import/export` ESM syntax instead of `require` CommonJS syntax
