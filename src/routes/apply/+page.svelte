@@ -182,6 +182,27 @@
 		{/if}
 	</div>
 
+	<!-- Optional link to the hacker's own MLH account -->
+	{#if data.mlh}
+		<div id="mlh">
+			<h5>Your MLH account</h5>
+			{#if data.mlhResult}
+				<p role="status"><b>{data.mlhResult}</b></p>
+			{/if}
+			{#if data.mlh.connectedEmail}
+				<p>Connected to {data.mlh.connectedEmail}. Your check-in will be added to that account.</p>
+			{:else}
+				<p>
+					Already on mlh.com? Connect your account so your check-in is added to it. We'll also fill
+					in your shirt size, dietary needs and country if they're blank there. This is optional.
+				</p>
+			{/if}
+			<form method="POST" action="/login/oauth/mlh?as=hacker">
+				<button>{data.mlh.connectedEmail ? 'Connect again' : 'Connect MLH account'}</button>
+			</form>
+		</div>
+	{/if}
+
 	<!-- The actual application -->
 	{#if data.user.authUser.status === 'CREATED'}
 		{#if data.canApply}
@@ -346,6 +367,23 @@
 		border-radius: var(--border-radius);
 		border-color: var(--light-grey);
 		margin: 2rem 0;
+	}
+
+	#mlh {
+		border: 1px solid var(--light-grey);
+		border-radius: var(--border-radius);
+		padding: 1rem;
+		margin: 0 1rem 1rem;
+	}
+
+	#mlh h5 {
+		margin: 0;
+	}
+
+	#mlh button {
+		align-self: start;
+		border-radius: var(--border-radius);
+		text-wrap: wrap;
 	}
 
 	.status-form {

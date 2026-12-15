@@ -4,22 +4,36 @@ import { error, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 import { CodeChallengeMethod, generateCodeVerifier, generateState, OAuth2Client } from 'arctic';
 
-const ORGANIZER_SCOPES = [
-	'public',
-	'offline_access',
-	'user:read:profile',
-	'organizer:read:event',
-	'organizer:write:participation',
-];
+const SCOPES = {
+	organizer: [
+		'public',
+		'offline_access',
+		'user:read:profile',
+		'organizer:read:event',
+		'organizer:write:participation',
+	],
+	hacker: [
+		'public',
+		'user:read:profile',
+		'user:read:email',
+		'user:write:profile',
+		'user:read:event_preferences',
+		'user:write:event_preferences',
+	],
+};
 
-/** Sends an admin to MLH to connect the account that check-ins are sent through. */
+/**
+ * Sends someone to MLH to connect an account: an admin, for the account
+ * that check-ins are sent through, or a hacker (`?as=hacker`), for their own.
+ */
 export async function POST(event: RequestEvent): Promise<Response> {
 	if (!isMlhConfigured()) error(404);
-	await authenticate(event.locals.session, ['ADMIN']);
+	const as = event.url.searchParams.get('as') === 'hacker' ? 'hacker' : 'organizer';
+	await authenticate(event.locals.session, as === 'hacker' ? ['HACKER'] : ['ADMIN']);
 
 	const state = generateState();
 	const codeVerifier = generateCodeVerifier();
-	event.cookies.set('mlh_oauth', JSON.stringify({ state, codeVerifier }), {
+	event.cookies.set('mlh_oauth', JSON.stringify({ as, state, codeVerifier }), {
 		path: '/',
 		httpOnly: true,
 		maxAge: 60 * 10,
@@ -33,7 +47,7 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		state,
 		CodeChallengeMethod.S256,
 		codeVerifier,
-		ORGANIZER_SCOPES,
+		SCOPES[as],
 	);
 	redirect(303, url.toString());
 }

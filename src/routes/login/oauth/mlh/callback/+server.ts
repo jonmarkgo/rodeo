@@ -1,5 +1,5 @@
 import { authenticate } from '$lib/authenticate';
-import { connectOrganizer, isMlhConfigured, requestTokens } from '$lib/mlh-sync';
+import { connectHacker, connectOrganizer, isMlhConfigured, requestTokens } from '$lib/mlh-sync';
 import { error, redirect } from '@sveltejs/kit';
 import type { RequestEvent } from '@sveltejs/kit';
 
@@ -10,8 +10,9 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	event.cookies.delete('mlh_oauth', { path: '/' });
 	if (started === undefined) redirect(303, '/?mlh=failed');
 
-	const { state, codeVerifier } = JSON.parse(started);
-	await authenticate(event.locals.session, ['ADMIN']);
+	const { as, state, codeVerifier } = JSON.parse(started);
+	const isHacker = as === 'hacker';
+	const user = await authenticate(event.locals.session, isHacker ? ['HACKER'] : ['ADMIN']);
 
 	const params = event.url.searchParams;
 	const code = params.get('code');
@@ -26,11 +27,15 @@ export async function GET(event: RequestEvent): Promise<Response> {
 				redirect_uri: `${event.url.origin}/login/oauth/mlh/callback`,
 				code_verifier: codeVerifier,
 			});
-			await connectOrganizer(tokens);
-			result = 'connected';
+			if (isHacker) {
+				result = await connectHacker(user.id, tokens);
+			} else {
+				await connectOrganizer(tokens);
+				result = 'connected';
+			}
 		} catch (e) {
 			console.error('Could not connect MLH:', e instanceof Error ? e.message : e);
 		}
 	}
-	redirect(303, `/admin/mlh?mlh=${result}`);
+	redirect(303, `${isHacker ? '/apply' : '/admin/mlh'}?mlh=${result}`);
 }

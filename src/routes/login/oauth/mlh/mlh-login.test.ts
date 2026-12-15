@@ -6,10 +6,11 @@ vi.mock('$lib/mlh-sync', async (original) => ({
 	...(await original<typeof import('$lib/mlh-sync')>()),
 	requestTokens: vi.fn(),
 	connectOrganizer: vi.fn(),
+	connectHacker: vi.fn(),
 }));
 
 import { authenticate } from '$lib/authenticate';
-import { connectOrganizer, MlhError, requestTokens } from '$lib/mlh-sync';
+import { connectHacker, connectOrganizer, MlhError, requestTokens } from '$lib/mlh-sync';
 import { POST } from './+server';
 import { GET } from './callback/+server';
 
@@ -107,5 +108,31 @@ describe('connecting an organizer', () => {
 		vi.stubEnv('MLH_CLIENT_ID', '');
 		await expect(POST(event('/login/oauth/mlh'))).rejects.toMatchObject({ status: 404 });
 		await expect(GET(event('/login/oauth/mlh/callback'))).rejects.toMatchObject({ status: 404 });
+	});
+});
+
+describe('connecting a hacker', () => {
+	beforeEach(() => {
+		vi.mocked(authenticate).mockResolvedValue({ id: 'ada' } as any);
+		vi.mocked(connectHacker).mockResolvedValue('taken');
+	});
+
+	it('asks for their profile, with no lasting access and no organizer rights', async () => {
+		const url = new URL(await location(POST(event('/login/oauth/mlh?as=hacker'))));
+		expect(url.searchParams.get('scope')).toBe(
+			'public user:read:profile user:read:email user:write:profile user:read:event_preferences user:write:event_preferences',
+		);
+	});
+
+	it('connects them, never the organizer, and returns to their application', async () => {
+		const url = new URL(await location(POST(event('/login/oauth/mlh?as=hacker'))));
+		const state = url.searchParams.get('state');
+		expect(await location(GET(event(`/login/oauth/mlh/callback?code=c&state=${state}`)))).toBe(
+			'/apply?mlh=taken',
+		);
+		expect(connectHacker).toHaveBeenCalledWith('ada', tokens);
+		expect(connectOrganizer).not.toHaveBeenCalled();
+		const roles = vi.mocked(authenticate).mock.calls.map(([, allowed]) => allowed);
+		expect(roles).toEqual([['HACKER'], ['HACKER']]);
 	});
 });

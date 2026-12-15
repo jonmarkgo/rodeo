@@ -1,9 +1,17 @@
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$lib/trpc/db');
 
 import { encrypt, decrypt } from './mlh';
-import { connectOrganizer, getAccessToken, sendAllOwed, syncScanToMlh } from './mlh-sync';
+import {
+	connectHacker,
+	connectOrganizer,
+	getAccessToken,
+	hackerCard,
+	sendAllOwed,
+	syncScanToMlh,
+} from './mlh-sync';
 import { prisma } from './trpc/db';
 import { router } from './trpc/router';
 
@@ -290,5 +298,99 @@ describe('the scan endpoint', () => {
 		await scan();
 		expect(prisma.scan.create).toHaveBeenCalled();
 		expect(fetchMock).toHaveBeenCalled();
+	});
+});
+
+describe('a hacker connecting their own account', () => {
+	const applicant = (changes = {}) =>
+		hacker('ada', {
+			authUser: { id: 'ada', roles: ['HACKER'], verifiedEmail: true, status: 'APPLIED' },
+			application: { agree: true, shirt: 'XXL', diet: 'Vegan' },
+			...changes,
+		});
+	const questions = { agreement: 'agree', tshirt: 'shirt', dietary_preferences: 'diet' };
+	const tokens = { accessToken: 'hers', refreshToken: null, expiresAt: new Date() };
+	const me = (profile: unknown) => reply(200, { id: 'm1', email: 'Ada@MLH.example', profile });
+
+	beforeEach(() => {
+		setConnection({ questions });
+		scanned(applicant());
+	});
+
+	it.each(['APPLIED', 'WAITLISTED', 'ACCEPTED', 'CONFIRMED'])(
+		'is offered when %s',
+		async (status) => {
+			scanned(applicant({ authUser: { roles: ['HACKER'], verifiedEmail: true, status } }));
+			expect(await hackerCard('ada')).toEqual({ connectedEmail: null });
+		},
+	);
+
+	it('shows the account already connected', async () => {
+		scanned(applicant({ mlhSync: { mlhEmail: 'ada@mlh.example' } }));
+		expect(await hackerCard('ada')).toEqual({ connectedEmail: 'ada@mlh.example' });
+	});
+
+	it.each([
+		['sync is off', () => setConnection({ enabled: false })],
+		['they did not agree', () => scanned(applicant({ application: {} }))],
+		[
+			'they were rejected',
+			() => scanned(applicant({ authUser: { roles: ['HACKER'], status: 'REJECTED' } })),
+		],
+		[
+			'they are a judge',
+			() => scanned(applicant({ authUser: { roles: ['JUDGE'], status: 'APPLIED' } })),
+		],
+	])('is neither offered nor possible when %s', async (_, arrange) => {
+		arrange();
+		expect(await hackerCard('ada')).toBeNull();
+		expect(await connectHacker('ada', tokens)).toBe('failed');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('saves the email and fills only blanks', async () => {
+		fetchMock.mockResolvedValueOnce(me({ dietary_preferences: 'Halal' }));
+		expect(await connectHacker('ada', tokens)).toBe('connected');
+		expect(vi.mocked(prisma.mlhSync.upsert).mock.calls[0][0]).toEqual({
+			where: { userId: 'ada' },
+			create: { userId: 'ada', mlhEmail: 'ada@mlh.example' },
+			update: { mlhEmail: 'ada@mlh.example' },
+		});
+		expect(requests()[1]).toEqual({
+			url: 'https://api.mlh.com/v4/users/m1',
+			method: 'PATCH',
+			authorization: 'Bearer hers',
+			body: {
+				profile: { clothing_sizes: { tshirt: { preference: 'unisex', unisex_size: '2XL' } } },
+			},
+		});
+	});
+
+	it('changes nothing on a complete profile', async () => {
+		fetchMock.mockResolvedValueOnce(
+			me({ dietary_preferences: 'Halal', clothing_sizes: { tshirt: { unisex_size: 'S' } } }),
+		);
+		expect(await connectHacker('ada', tokens)).toBe('connected');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('refuses an account another hacker connected, without touching its profile', async () => {
+		fetchMock.mockResolvedValueOnce(me(null));
+		vi.mocked(prisma.mlhSync.upsert).mockRejectedValue(
+			new PrismaClientKnownRequestError('taken', { code: 'P2002', clientVersion: '5' }),
+		);
+		expect(await connectHacker('ada', tokens)).toBe('taken');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('says so when only the profile could not be updated', async () => {
+		fetchMock.mockResolvedValueOnce(me(null)).mockResolvedValueOnce(reply(422));
+		expect(await connectHacker('ada', tokens)).toBe('partial');
+	});
+
+	it('fails when MLH does not share an email', async () => {
+		fetchMock.mockResolvedValueOnce(reply(200, { id: 'm1' }));
+		expect(await connectHacker('ada', tokens)).toBe('failed');
+		expect(prisma.mlhSync.upsert).not.toHaveBeenCalled();
 	});
 });

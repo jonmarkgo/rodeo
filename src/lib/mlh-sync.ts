@@ -1,5 +1,6 @@
 import type { AuthUser, MlhConnection, MlhSync, User } from '@prisma/client';
-import { attendeeBody, decrypt, encrypt, failure, isOwed } from './mlh';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/library';
+import { attendeeBody, decrypt, encrypt, failure, hasAgreed, isOwed, profileBlanks } from './mlh';
 import type { MlhQuestions } from './mlh';
 import { prisma } from './trpc/db';
 
@@ -285,4 +286,68 @@ export async function disconnectMlh(): Promise<void> {
 	}
 	await prisma.mlhConnection.deleteMany();
 	await resetSent();
+}
+
+/** Returns the user and connection if this person may connect their own MLH account. */
+async function getConnectable(userId: string) {
+	const connection = await getActiveConnection();
+	const user = connection
+		? await prisma.user.findUnique({ where: { authUserId: userId }, include: withSync })
+		: null;
+	const eligible =
+		connection !== null &&
+		user !== null &&
+		user.authUser.roles.includes('HACKER') &&
+		['APPLIED', 'WAITLISTED', 'ACCEPTED', 'CONFIRMED'].includes(user.authUser.status) &&
+		hasAgreed(user.application, connection.questions as MlhQuestions);
+	return eligible ? { connection, user } : null;
+}
+
+/** What the MLH card on a hacker's application shows, or null to hide it. */
+export async function hackerCard(
+	userId: string,
+): Promise<{ connectedEmail: string | null } | null> {
+	const connectable = await getConnectable(userId);
+	return connectable && { connectedEmail: connectable.user.mlhSync?.mlhEmail ?? null };
+}
+
+/**
+ * Links a hacker to their MLH account, so that their check-in goes to it,
+ * and fills blanks in their MLH profile. Their token is never stored.
+ *
+ * Returns `taken` if another hacker linked that account, or `partial` if
+ * only the profile couldn't be updated.
+ */
+export async function connectHacker(
+	userId: string,
+	{ accessToken }: MlhTokens,
+): Promise<'connected' | 'partial' | 'taken' | 'failed'> {
+	const connectable = await getConnectable(userId);
+	if (connectable === null) return 'failed';
+	const { connection, user } = connectable;
+
+	const me = await callMlhAs(accessToken, '/v4/users/me');
+	if (!me.email) return 'failed';
+	const mlhEmail = me.email.toLowerCase();
+	try {
+		await prisma.mlhSync.upsert({
+			where: { userId },
+			create: { userId, mlhEmail },
+			update: { mlhEmail },
+		});
+	} catch (e) {
+		if (e instanceof PrismaClientKnownRequestError && e.code === 'P2002') return 'taken';
+		throw e;
+	}
+
+	const questions = connection.questions as MlhQuestions;
+	const profile = profileBlanks(me.profile ?? null, user.application, questions);
+	if (Object.keys(profile).length === 0) return 'connected';
+	try {
+		await callMlhAs(accessToken, `/v4/users/${me.id}`, 'PATCH', { profile });
+		return 'connected';
+	} catch (e) {
+		console.error('Could not update an MLH profile:', e instanceof Error ? e.message : e);
+		return 'partial';
+	}
 }
