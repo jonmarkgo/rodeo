@@ -190,11 +190,18 @@
 				<p role="status"><b>{data.mlhResult}</b></p>
 			{/if}
 			{#if data.mlh.connectedEmail}
-				<p>Connected to {data.mlh.connectedEmail}. Your check-in will be added to that account.</p>
+				<p>
+					Connected to {data.mlh.connectedEmail}.
+					{data.mlh.sent
+						? 'Your check-in was already sent to MLH.'
+						: 'Your check-in will be added to that account.'}
+				</p>
 			{:else}
 				<p>
-					Already on mlh.com? Connect your account so your check-in is added to it. We'll also fill
-					in your shirt size, dietary needs and country if they're blank there. This is optional.
+					{data.mlh.sent
+						? "Your check-in was already sent to MLH with the email you use here, so connecting an account won't move it. Connecting will still fill in"
+						: "Already on mlh.com? Connect your account so your check-in is added to it. We'll also fill in"}
+					your shirt size, dietary needs and country if they're blank there. This is optional.
 				</p>
 			{/if}
 			<form method="POST" action="/login/oauth/mlh?as=hacker">

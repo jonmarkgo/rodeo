@@ -40,6 +40,7 @@ beforeEach(() => {
 	vi.stubEnv('MLH_CLIENT_SECRET', 'secret');
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
 	vi.mocked(requestTokens).mockResolvedValue(tokens);
+	vi.mocked(authenticate).mockResolvedValue({ id: 'admin' } as any);
 });
 
 describe('connecting an organizer', () => {
@@ -134,5 +135,16 @@ describe('connecting a hacker', () => {
 		expect(connectOrganizer).not.toHaveBeenCalled();
 		const roles = vi.mocked(authenticate).mock.calls.map(([, allowed]) => allowed);
 		expect(roles).toEqual([['HACKER'], ['HACKER']]);
+	});
+
+	it('is refused when someone else signed in to Rodeo meanwhile', async () => {
+		const url = new URL(await location(POST(event('/login/oauth/mlh?as=hacker'))));
+		const state = url.searchParams.get('state');
+		vi.mocked(authenticate).mockResolvedValue({ id: 'bob' } as any);
+		expect(await location(GET(event(`/login/oauth/mlh/callback?code=c&state=${state}`)))).toBe(
+			'/apply?mlh=failed',
+		);
+		expect(requestTokens).not.toHaveBeenCalled();
+		expect(connectHacker).not.toHaveBeenCalled();
 	});
 });

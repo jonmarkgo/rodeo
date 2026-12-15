@@ -29,11 +29,11 @@ const SCOPES = {
 export async function POST(event: RequestEvent): Promise<Response> {
 	if (!isMlhConfigured()) error(404);
 	const as = event.url.searchParams.get('as') === 'hacker' ? 'hacker' : 'organizer';
-	await authenticate(event.locals.session, as === 'hacker' ? ['HACKER'] : ['ADMIN']);
+	const user = await authenticate(event.locals.session, as === 'hacker' ? ['HACKER'] : ['ADMIN']);
 
 	const state = generateState();
 	const codeVerifier = generateCodeVerifier();
-	event.cookies.set('mlh_oauth', JSON.stringify({ as, state, codeVerifier }), {
+	event.cookies.set('mlh_oauth', JSON.stringify({ as, userId: user.id, state, codeVerifier }), {
 		path: '/',
 		httpOnly: true,
 		maxAge: 60 * 10,

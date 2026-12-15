@@ -124,12 +124,14 @@ function countryCode(country: string | undefined): string | undefined {
 	const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
 	const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 	const wanted = country.toLowerCase();
-	return letters
+	const found = letters
 		.flatMap((a) => letters.map((b) => a + b))
 		.find((code) => {
 			const name = names.of(code)?.toLowerCase();
 			return name !== undefined && (name === wanted || code.toLowerCase() === wanted);
 		});
+	// Retired codes have names too, such as DD for Germany, so this swaps in the current one
+	return found && new Intl.Locale('und', { region: found }).region;
 }
 
 /** The changes that fill blanks in an MLH profile. Never includes a field MLH already has. */

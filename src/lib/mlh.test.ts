@@ -145,6 +145,18 @@ describe('MLH profile', () => {
 		expect(profileBlanks(null, odd, questions)).toEqual({});
 	});
 
+	it.each([
+		['Germany', 'DE'],
+		['Vietnam', 'VN'],
+		['Serbia', 'RS'],
+		['France', 'FR'],
+		['UK', 'GB'],
+	])('sends the current code for %s, not a retired one', (country, code) => {
+		expect(profileBlanks(null, { 'q-country': country }, questions)).toEqual({
+			country_of_residence: code,
+		});
+	});
+
 	it('accepts a country code', () => {
 		expect(profileBlanks(null, { 'q-country': 'gb' }, questions)).toEqual({
 			country_of_residence: 'GB',

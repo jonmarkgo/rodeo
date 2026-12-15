@@ -321,13 +321,18 @@ describe('a hacker connecting their own account', () => {
 		'is offered when %s',
 		async (status) => {
 			scanned(applicant({ authUser: { roles: ['HACKER'], verifiedEmail: true, status } }));
-			expect(await hackerCard('ada')).toEqual({ connectedEmail: null });
+			expect(await hackerCard('ada')).toEqual({ connectedEmail: null, sent: false });
 		},
 	);
 
+	it('says when their check-in was already sent, since connecting cannot move it', async () => {
+		scanned(applicant({ mlhSync: { mlhEmail: null, sentAt: new Date() } }));
+		expect(await hackerCard('ada')).toEqual({ connectedEmail: null, sent: true });
+	});
+
 	it('shows the account already connected', async () => {
 		scanned(applicant({ mlhSync: { mlhEmail: 'ada@mlh.example' } }));
-		expect(await hackerCard('ada')).toEqual({ connectedEmail: 'ada@mlh.example' });
+		expect(await hackerCard('ada')).toEqual({ connectedEmail: 'ada@mlh.example', sent: false });
 	});
 
 	it.each([

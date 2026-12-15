@@ -10,16 +10,18 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	event.cookies.delete('mlh_oauth', { path: '/' });
 	if (started === undefined) redirect(303, '/?mlh=failed');
 
-	const { as, state, codeVerifier } = JSON.parse(started);
+	const { as, userId, state, codeVerifier } = JSON.parse(started);
 	const isHacker = as === 'hacker';
 	const user = await authenticate(event.locals.session, isHacker ? ['HACKER'] : ['ADMIN']);
 
 	const params = event.url.searchParams;
 	const code = params.get('code');
+	// Someone else may have signed in to Rodeo on this browser since
+	const isExpected = params.get('state') === state && user.id === userId;
 	let result = 'failed';
-	if (params.get('state') === state && params.get('error') === 'access_denied') {
+	if (isExpected && params.get('error') === 'access_denied') {
 		result = 'denied';
-	} else if (params.get('state') === state && code !== null) {
+	} else if (isExpected && code !== null) {
 		try {
 			const tokens = await requestTokens({
 				grant_type: 'authorization_code',

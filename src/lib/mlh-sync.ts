@@ -306,9 +306,11 @@ async function getConnectable(userId: string) {
 /** What the MLH card on a hacker's application shows, or null to hide it. */
 export async function hackerCard(
 	userId: string,
-): Promise<{ connectedEmail: string | null } | null> {
+): Promise<{ connectedEmail: string | null; sent: boolean } | null> {
 	const connectable = await getConnectable(userId);
-	return connectable && { connectedEmail: connectable.user.mlhSync?.mlhEmail ?? null };
+	if (connectable === null) return null;
+	const { mlhSync } = connectable.user;
+	return { connectedEmail: mlhSync?.mlhEmail ?? null, sent: Boolean(mlhSync?.sentAt) };
 }
 
 /**
